@@ -1,14 +1,15 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Color, Group, InstancedMesh, MathUtils, Object3D, Vector3 } from "three";
 
 /* ------------------------------------------------------------------ *
  * Token dari design.md
  * ------------------------------------------------------------------ */
-const INK = "#141414"; // --ink
-const ACCENT = "#C4512D"; // --accent
+const INK = "#141414"; // --ink: warna tile di latar terang
+const ACCENT = "#C4512D"; // --accent: hanya untuk tile terdekat kursor
+const TILE_ON_DARK = "#D9D6D1"; // --bg yang diredupkan: warna tile di latar --ink
 
 /* ------------------------------------------------------------------ *
  * Grid tile
@@ -16,25 +17,31 @@ const ACCENT = "#C4512D"; // --accent
 const COLS = 5;
 const ROWS = 5;
 const COUNT = COLS * ROWS;
-const SPACING = 1.15; // jarak antar pusat tile
-const TILE = 0.95; // lebar/tinggi tile
-const DEPTH = 0.18; // ketebalan tile
+const SPACING = 1.15;
+const TILE = 0.95;
+const DEPTH = 0.18;
 
-/* Spring (sama dengan spesifikasi design.md) */
+/* Spring (sama dengan design.md) */
 const STIFFNESS = 150;
 const DAMPING = 20;
 
 /* Reaksi kursor */
-const LOOK_DEPTH = 2.5; // makin kecil, makin tajam tile menoleh
-const MAX_ANGLE = 0.9; // radian
-const SIGMA = 1.1; // radius pengaruh (±1/3 lebar grid)
-const ACTIVE_MARGIN = 96; // px di luar canvas yang masih dianggap "aktif"
-const ACCENT_SPEED = 12; // kecepatan transisi warna aksen
+const LOOK_DEPTH = 2.5;
+const MAX_ANGLE = 0.9;
+const SIGMA = 1.1;
+const ACTIVE_MARGIN = 96;
+const ACCENT_SPEED = 12;
 const REST_EPS = 0.0005;
 
 type PointerState = { x: number; y: number; active: boolean };
 
-function Tiles({ interactive }: { interactive: boolean }) {
+type TilesProps = {
+  interactive: boolean;
+  /** 0 = latar terang (tile --ink), 1 = latar gelap (tile terang). Diisi oleh SceneStage. */
+  toneRef?: RefObject<number>;
+};
+
+function Tiles({ interactive, toneRef }: TilesProps) {
   const groupRef = useRef<Group>(null);
   const meshRef = useRef<InstancedMesh>(null);
   const pointer = useRef<PointerState>({ x: 0, y: 0, active: false });
@@ -43,7 +50,6 @@ function Tiles({ interactive }: { interactive: boolean }) {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
 
-  // Data per tile: posisi tetap, rotasi, kecepatan, nilai aksen.
   const tiles = useMemo(() => {
     const px = new Float32Array(COUNT);
     const py = new Float32Array(COUNT);
@@ -65,12 +71,13 @@ function Tiles({ interactive }: { interactive: boolean }) {
     };
   }, []);
 
-  // Objek kerja yang dipakai ulang (hindari alokasi di setiap frame).
   const tmp = useMemo(
     () => ({
       dummy: new Object3D(),
       color: new Color(),
+      base: new Color(),
       ink: new Color(INK),
+      light: new Color(TILE_ON_DARK),
       accent: new Color(ACCENT),
       point: new Vector3(),
       dir: new Vector3(),
@@ -78,8 +85,7 @@ function Tiles({ interactive }: { interactive: boolean }) {
     []
   );
 
-  // Listener kursor. Dengan frameloop="demand", setiap gerakan harus
-  // memanggil invalidate() supaya satu frame baru dirender.
+  // Kursor: dengan frameloop="demand", setiap gerakan perlu invalidate().
   useEffect(() => {
     if (!interactive) return;
 
@@ -93,24 +99,31 @@ function Tiles({ interactive }: { interactive: boolean }) {
       pointer.current.active = false;
       invalidate();
     };
-    const onScroll = () => {
-      if (pointer.current.active) invalidate();
-    };
 
     window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
     window.addEventListener("blur", onLeave);
 
     return () => {
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("blur", onLeave);
     };
   }, [interactive, invalidate]);
 
-  // Render pertama (pose diam).
+  // Scroll: canvas berpindah dan warna (tone) berubah, jadi render ulang,
+  // tetapi hanya kalau canvas sedang terlihat.
+  useEffect(() => {
+    const onScroll = () => {
+      const r = gl.domElement.getBoundingClientRect();
+      if (r.bottom > -ACTIVE_MARGIN && r.top < window.innerHeight + ACTIVE_MARGIN) {
+        invalidate();
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [gl, invalidate]);
+
   useLayoutEffect(() => {
     invalidate();
   }, [invalidate]);
@@ -122,7 +135,7 @@ function Tiles({ interactive }: { interactive: boolean }) {
 
     const dt = Math.min(delta, 1 / 30);
 
-    /* 1. Posisi kursor di bidang scene (z = 0), dalam ruang lokal grup */
+    /* 1. Posisi kursor di bidang scene (z = 0), ruang lokal grup */
     let active = false;
     if (interactive && pointer.current.active) {
       const rect = gl.domElement.getBoundingClientRect();
@@ -154,7 +167,7 @@ function Tiles({ interactive }: { interactive: boolean }) {
     /* 2. Tile terdekat (untuk aksen) */
     let nearest = -1;
     if (active) {
-      let best = SPACING * SPACING; // harus berada di dalam area tile
+      let best = SPACING * SPACING;
       for (let i = 0; i < COUNT; i++) {
         const dx = cx - tiles.px[i];
         const dy = cy - tiles.py[i];
@@ -166,7 +179,11 @@ function Tiles({ interactive }: { interactive: boolean }) {
       }
     }
 
-    /* 3. Spring per tile */
+    /* 3. Warna dasar mengikuti latar (terang → gelap) */
+    const tone = toneRef?.current ?? 0;
+    tmp.base.copy(tmp.ink).lerp(tmp.light, tone);
+
+    /* 4. Spring per tile */
     let settled = true;
     const accentK = 1 - Math.exp(-ACCENT_SPEED * dt);
 
@@ -178,18 +195,15 @@ function Tiles({ interactive }: { interactive: boolean }) {
         const dx = cx - tiles.px[i];
         const dy = cy - tiles.py[i];
         const influence = Math.exp(-(dx * dx + dy * dy) / (2 * SIGMA * SIGMA));
-        // Tile menoleh ke arah kursor; kuatnya mereda sesuai jarak.
         targetY = MathUtils.clamp(Math.atan2(dx, LOOK_DEPTH), -MAX_ANGLE, MAX_ANGLE) * influence;
         targetX = -MathUtils.clamp(Math.atan2(dy, LOOK_DEPTH), -MAX_ANGLE, MAX_ANGLE) * influence;
       }
 
-      // Spring: a = -k(x - target) - c v  (semi-implicit Euler)
       tiles.velX[i] += (-STIFFNESS * (tiles.rotX[i] - targetX) - DAMPING * tiles.velX[i]) * dt;
       tiles.velY[i] += (-STIFFNESS * (tiles.rotY[i] - targetY) - DAMPING * tiles.velY[i]) * dt;
       tiles.rotX[i] += tiles.velX[i] * dt;
       tiles.rotY[i] += tiles.velY[i] * dt;
 
-      // Aksen hanya untuk tile terdekat.
       const accentTarget = i === nearest ? 1 : 0;
       tiles.accent[i] += (accentTarget - tiles.accent[i]) * accentK;
 
@@ -203,31 +217,24 @@ function Tiles({ interactive }: { interactive: boolean }) {
         settled = false;
       }
 
-      /* 4. Tulis ke instance */
       tmp.dummy.position.set(tiles.px[i], tiles.py[i], 0);
       tmp.dummy.rotation.set(tiles.rotX[i], tiles.rotY[i], 0);
       tmp.dummy.updateMatrix();
       mesh.setMatrixAt(i, tmp.dummy.matrix);
 
-      tmp.color.copy(tmp.ink).lerp(tmp.accent, tiles.accent[i]);
+      tmp.color.copy(tmp.base).lerp(tmp.accent, tiles.accent[i]);
       mesh.setColorAt(i, tmp.color);
     }
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 
-    // Lanjutkan render hanya selama masih ada gerak.
     if (!settled) invalidate();
   });
 
   return (
-    // Kemiringan dasar tetap, supaya ketebalan tile terbaca saat idle.
     <group ref={groupRef} rotation={[-0.25, 0.35, 0]}>
-      <instancedMesh
-        ref={meshRef}
-        args={[undefined, undefined, COUNT]}
-        frustumCulled={false}
-      >
+      <instancedMesh ref={meshRef} args={[undefined, undefined, COUNT]} frustumCulled={false}>
         <boxGeometry args={[TILE, TILE, DEPTH]} />
         <meshStandardMaterial color="#ffffff" roughness={1} metalness={0} />
       </instancedMesh>
@@ -236,13 +243,18 @@ function Tiles({ interactive }: { interactive: boolean }) {
 }
 
 /**
- * Scene (Fase 2): grid tile 5×5 yang menoleh ke kursor.
- * `interactive={false}` menyiapkan pose statis untuk Fase 3
- * (reduced-motion dan perangkat sentuh).
+ * Scene: grid tile 5×5 yang menoleh ke kursor.
+ * Mengisi 100% pembungkusnya; ukuran dan posisi diatur oleh SceneStage.
  */
-export default function Scene({ interactive = true }: { interactive?: boolean }) {
+export default function Scene({
+  interactive = true,
+  toneRef,
+}: {
+  interactive?: boolean;
+  toneRef?: RefObject<number>;
+}) {
   return (
-    <div aria-hidden="true" className="h-[320px] w-full md:h-[420px]">
+    <div aria-hidden="true" className="h-full w-full">
       <Canvas
         dpr={[1, 1.5]}
         frameloop="demand"
@@ -251,7 +263,7 @@ export default function Scene({ interactive = true }: { interactive?: boolean })
       >
         <ambientLight intensity={0.85} />
         <directionalLight position={[3, 4, 6]} intensity={1.1} />
-        <Tiles interactive={interactive} />
+        <Tiles interactive={interactive} toneRef={toneRef} />
       </Canvas>
     </div>
   );

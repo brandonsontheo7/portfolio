@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { nav } from "@/data/content";
 import { contact } from "@/data/contact";
 import Reveal from "@/components/Reveal";
+import SceneAnchor from "@/components/SceneAnchor";
 
 const GLOW = 520; // px
 
@@ -68,8 +69,9 @@ export default function Contact() {
         style={{
           width: GLOW,
           height: GLOW,
+          // Diredupkan (0.38 → 0.16) agar tidak bersaing dengan objek 3D.
           background:
-            "radial-gradient(circle, rgba(196, 81, 45, 0.38) 0%, rgba(196, 81, 45, 0) 65%)",
+            "radial-gradient(circle, rgba(196, 81, 45, 0.16) 0%, rgba(196, 81, 45, 0) 65%)",
         }}
       />
 
@@ -77,8 +79,11 @@ export default function Contact() {
         id="contact"
         className="mx-auto max-w-page px-6 py-section-sm md:px-16 md:py-section"
       >
+        {/* Ruang untuk objek 3D (canvas tunggal dari SceneStage). Di luar Reveal. */}
+        <SceneAnchor id="contact" />
+
         <Reveal>
-          <p className="label text-bg/60">Contact</p>
+          <p className="label mt-12 text-bg/60">Contact</p>
         </Reveal>
         <Reveal delay={0.1}>
           <h2 className="mt-6 text-hero">{nav.cta}</h2>

@@ -5,7 +5,7 @@ import type { MotionValue } from "framer-motion";
 import { useRef } from "react";
 import { about } from "@/data/content";
 import Reveal from "@/components/Reveal";
-import SceneLoader from "@/components/SceneLoader";
+import SceneAnchor from "@/components/SceneAnchor";
 
 function Word({
   word,
@@ -53,7 +53,7 @@ export default function About() {
             ))}
         </p>
       </div>
-      <SceneLoader />
+      <SceneAnchor id="about" />
     </section>
   );
 }

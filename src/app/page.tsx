@@ -5,6 +5,7 @@ import WorkList from "@/components/WorkList";
 import Services from "@/components/Services";
 import About from "@/components/About";
 import Contact from "@/components/Contact";
+import SceneStage from "@/components/SceneStage";
 
 export default function Home() {
   return (
@@ -33,8 +34,10 @@ export default function Home() {
       </section>
       <WorkList />
       <Services />
-      <About />
-      <Contact />
+      <SceneStage>
+        <About />
+        <Contact />
+      </SceneStage>
     </div>
   );
 }
