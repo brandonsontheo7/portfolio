@@ -5,6 +5,7 @@ import type { MotionValue } from "framer-motion";
 import { useRef } from "react";
 import { about } from "@/data/content";
 import Reveal from "@/components/Reveal";
+import SceneLoader from "@/components/SceneLoader";
 
 function Word({
   word,
@@ -48,10 +49,11 @@ export default function About() {
           {reduce
             ? about.bio
             : words.map((w, i) => (
-                <Word key={i} word={w} index={i} total={words.length} progress={scrollYProgress} />
-              ))}
+              <Word key={i} word={w} index={i} total={words.length} progress={scrollYProgress} />
+            ))}
         </p>
       </div>
+      <SceneLoader />
     </section>
   );
 }
