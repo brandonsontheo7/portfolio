@@ -9,7 +9,8 @@ export default function Services() {
       className="mx-auto max-w-page px-6 py-section-sm md:px-16 md:py-section"
     >
       <Reveal>
-        <p className="label text-ink-muted">Services</p>
+        {/* h2 (bukan p) agar urutan heading valid: h1 → h2 → h3. Tampilan sama. */}
+        <h2 className="label text-ink-muted">Services</h2>
       </Reveal>
 
       <ul className="mt-10 grid border-t border-line md:grid-cols-2">

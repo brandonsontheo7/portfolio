@@ -20,7 +20,7 @@ function Word({
   progress: MotionValue<number>;
 }) {
   const start = (index / total) * 0.85;
-  const opacity = useTransform(progress, [start, start + 0.15], [0.16, 1]);
+  const opacity = useTransform(progress, [start, start + 0.15], [0.6, 1]);
   return (
     <motion.span style={{ opacity }} className="inline-block">
       {word}&nbsp;
