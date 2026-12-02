@@ -1,10 +1,12 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import type { MotionValue } from "framer-motion";
 import { useRef } from "react";
 import { about } from "@/data/content";
 import Reveal from "@/components/Reveal";
+import SceneAnchor from "@/components/SceneAnchor";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 function Word({
   word,
@@ -18,7 +20,7 @@ function Word({
   progress: MotionValue<number>;
 }) {
   const start = (index / total) * 0.85;
-  const opacity = useTransform(progress, [start, start + 0.15], [0.16, 1]);
+  const opacity = useTransform(progress, [start, start + 0.15], [0.6, 1]);
   return (
     <motion.span style={{ opacity }} className="inline-block">
       {word}&nbsp;
@@ -28,7 +30,7 @@ function Word({
 
 export default function About() {
   const ref = useRef<HTMLParagraphElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ["start 0.85", "end 0.5"],
@@ -52,6 +54,7 @@ export default function About() {
               ))}
         </p>
       </div>
+      <SceneAnchor id="about" />
     </section>
   );
 }
