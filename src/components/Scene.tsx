@@ -249,9 +249,12 @@ function Tiles({ interactive, toneRef }: TilesProps) {
 export default function Scene({
   interactive = true,
   toneRef,
+  onFail,
 }: {
   interactive?: boolean;
   toneRef?: RefObject<number>;
+  /** Dipanggil kalau konteks WebGL hilang; SceneStage lalu memakai poster. */
+  onFail?: () => void;
 }) {
   return (
     <div aria-hidden="true" className="h-full w-full">
@@ -260,6 +263,12 @@ export default function Scene({
         frameloop="demand"
         camera={{ position: [0, 0, 9], fov: 40 }}
         gl={{ antialias: true, alpha: true }}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener("webglcontextlost", (e) => {
+            e.preventDefault();
+            onFail?.();
+          });
+        }}
       >
         <ambientLight intensity={0.85} />
         <directionalLight position={[3, 4, 6]} intensity={1.1} />

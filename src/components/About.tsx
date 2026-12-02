@@ -1,11 +1,12 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import type { MotionValue } from "framer-motion";
 import { useRef } from "react";
 import { about } from "@/data/content";
 import Reveal from "@/components/Reveal";
 import SceneAnchor from "@/components/SceneAnchor";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 function Word({
   word,
@@ -29,7 +30,7 @@ function Word({
 
 export default function About() {
   const ref = useRef<HTMLParagraphElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ["start 0.85", "end 0.5"],
@@ -49,8 +50,8 @@ export default function About() {
           {reduce
             ? about.bio
             : words.map((w, i) => (
-              <Word key={i} word={w} index={i} total={words.length} progress={scrollYProgress} />
-            ))}
+                <Word key={i} word={w} index={i} total={words.length} progress={scrollYProgress} />
+              ))}
         </p>
       </div>
       <SceneAnchor id="about" />

@@ -1,7 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import type { ReactNode } from "react";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 type RevealProps = {
   children: ReactNode;
@@ -13,7 +14,7 @@ type RevealProps = {
 // Fade + rise once when the element enters the viewport.
 // Respects prefers-reduced-motion (renders plain, no animation).
 export default function Reveal({ children, delay = 0, y = 24, className }: RevealProps) {
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
   if (reduce) return <div className={className}>{children}</div>;
 
   return (
